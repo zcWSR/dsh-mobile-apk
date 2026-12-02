@@ -4,6 +4,8 @@
 
 [中文说明](README.md)
 
+For the **DroidDeck dual-runtime edition**, see the [fork maintenance guide (Chinese)](docs/droiddeck-fork.md) for installation, plugin sources, upstream differences and 18 Fold device checks.
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/kelai141/dsh-mobile-apk)](https://github.com/kelai141/dsh-mobile-apk/releases/latest)
 ![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)

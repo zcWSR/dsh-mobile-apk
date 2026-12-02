@@ -4,6 +4,8 @@
 
 [English README](README.en.md)
 
+**DroidDeck 双环境版**的安装、插件源码、相对上游的改动和 18 Fold 验收见[分支维护入口](docs/droiddeck-fork.md)。
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/kelai141/dsh-mobile-apk)](https://github.com/kelai141/dsh-mobile-apk/releases/latest)
 ![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)

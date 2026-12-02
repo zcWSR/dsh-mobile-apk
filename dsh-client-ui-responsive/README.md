@@ -14,6 +14,8 @@ track/fullscreen reporting) that ui-conversation, ui-sidebar and ui-sidebar-righ
 all compose against — reproducing that surface meant re-forking it every release.
 The plugin now keeps upstream's frame and adds only what a phone needs.
 
+The Deck edition documents its menu additions, shared controls and Android bridge dependencies in the [DroidDeck settings matrix](README.zh.md#droiddeck-模式的设置项).
+
 ## What it does
 
 Phone session reordering translates a long press into the upstream drag lifecycle.

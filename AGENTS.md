@@ -4,6 +4,8 @@
 
 ## 项目边界
 
+DroidDeck 分支先读[差异、插件归属和构建入口](docs/droiddeck-fork.md)。
+
 本仓是包名 `com.dsharnessmobile.shell` 的安卓壳，负责 Android 平台能力与桥接，包括前台服务、看门狗、WebView、SAF、快照解压、UndoGate、Shizuku、虚拟屏、无障碍、ADB 授权、通知、返回网关、审计、控制台与日志。AI 可见能力由插件注册，壳侧不直接注册工具。
 
 运行时从 `assets/snapshot.tar.xz` 解压至 `files/usr` 与 `files/home`。引擎版本以快照 `package.json` 和 `scripts/snapshot-config/engine-overlay.json` 为准，监听实际端口以 `files/.engine-endpoint.json` 为准。上游 `deepseek-ai/deepseek-harness` 的 checkout 为只读，适配使用补丁、插件或壳侧实现。

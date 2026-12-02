@@ -1,0 +1,42 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light dark"><title>DeepCode · DroidDeck 启动检查</title>
+<style>
+:root{--bg:#f5f5f7;--card:#fff;--text:#1d1d1f;--muted:#626268;--line:#0002;--chip:#f2f2f4;--ok:#20733a;color-scheme:light dark;font:16px -apple-system,BlinkMacSystemFont,"Roboto",sans-serif;background:var(--bg);color:var(--text)}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--text:#f5f5f7;--muted:#ababaf;--line:#fff3;--chip:#2c2c2e;--ok:#63cb83}}
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0}main{max-width:940px;margin:auto;padding:max(28px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(38px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;gap:14px;margin-bottom:28px}header img{width:52px;height:52px;background:white;border-radius:18px;border:1px solid var(--line)}header strong{font-size:22px;font-weight:600}small,.muted,summary{color:var(--muted)}small{display:block;font-size:14px;margin-top:3px}section,aside{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px}
+.layout{display:grid;gap:16px;align-items:start;max-width:600px;margin:auto}h1{font-size:clamp(24px,4vw,32px);margin:14px 0 8px;line-height:1.25}p{line-height:1.6;margin:8px 0}code{background:var(--chip);padding:12px;display:block;border-radius:8px;overflow-wrap:anywhere;margin:12px 0}button,select{font:inherit;min-height:48px;color:var(--text)}button{padding:10px 16px;border:0;border-radius:14px;background:var(--chip);cursor:pointer}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.primary{background:var(--text);color:var(--card);min-height:52px}.tag{font-size:14px;color:var(--muted)}h2{font-size:16px;margin:0 0 12px}ol{padding:0;list-style:none;margin:0}li{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:11px 0;border-top:1px solid var(--line);font-size:15px}li span{white-space:nowrap;color:var(--muted);font-size:13px}.done{color:var(--ok)}footer{margin:24px auto 0;max-width:600px}summary{cursor:pointer;padding:12px 0}select{max-width:100%}button:focus-visible,summary:focus-visible{outline:3px solid currentColor;outline-offset:2px}dialog{max-width:min(440px,92vw);background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:18px;padding:24px}dialog::backdrop{background:#0007}
+@media(min-width:720px){.layout{max-width:none;grid-template-columns:minmax(0,1fr) minmax(240px,.65fr)}footer{max-width:none}}
+@media(max-width:440px){.actions button{width:100%}section,aside{padding:20px}}
+</style>
+<main><header><img src="../app/src/main/res/drawable-nodpi/ic_launcher_foreground.png" alt=""><div><strong>DeepCode</strong><small>DroidDeck 启动检查</small></div></header>
+<div class="layout"><section aria-live="polite"><div id="phase" class="tag"></div><h1 id="title"></h1><p id="body"></p><code id="cmd" hidden></code><div id="actions" class="actions"></div><p id="message" class="muted" role="status"></p></section><aside><h2>检查进度</h2><ol id="steps"></ol></aside></div>
+<footer><details><summary>原型演示设置</summary><p class="muted">这里模拟手机检查结果，便于预览返回设置、检查失败和恢复的界面。</p><label>场景 <select id="scenario"><option value="grant">首次授权</option><option value="missing">未安装 DroidDeck</option><option value="debug">调试工具未开启</option><option value="workspace">工作区不可用</option><option value="ready">已完成配置</option></select></label></details></footer>
+<dialog id="external"><h2 id="dialogTitle"></h2><p id="dialogBody"></p><div class="actions"><button id="changed" class="primary">模拟完成后返回</button><button id="unchanged">直接返回</button></div></dialog></main>
+<script>
+const $=id=>document.getElementById(id);
+const labels=['查找 DroidDeck','授权 DeepCode','开启 DD 调试工具','确认 DSH 和工作区'];
+const command='adb shell pm grant my.phone.dshdeck android.permission.DUMP';
+const states={grant:[true,false,false,true],missing:[false,false,false,true],debug:[true,true,false,true],workspace:[true,true,true,false],ready:[true,true,true,true]};
+const screens=[
+ ['安装 DroidDeck','在此 Android 用户下未找到 DroidDeck。安装后回到 DeepCode，会自动重新检查。','查看 DroidDeck 发布页','原型模拟官方发布页。在手机中由浏览器打开发布页，安装后返回。'],
+ ['用电脑为 DeepCode 授权','在已连接这台手机的电脑上执行下面的命令。完成后切回应用，或点「重新检查」。','复制授权命令','手机端无法弹出 DUMP 授权框。连接已授权的 ADB 设备，在电脑终端粘贴命令并执行。'],
+ ['打开 DroidDeck 的调试工具','在 DroidDeck 中依次打开 Setup → Developer → Debugging tools，再返回 DeepCode。','打开 DroidDeck','原型模拟跳转到 DroidDeck。按 Setup → Developer → Debugging tools 开启后返回。'],
+ ['找不到上次使用的工作区','DSH 已响应，但 worker 无法在上次使用的目录执行命令。恢复原目录后重试，也可以另选工作区。','选择工作区','原型模拟选择一个真实可读写的 guest 工作区。取消时保留原选择。']
+];
+let checks,stage,entered=false,optional=false,notice='';
+function button(label,fn,primary=false){const b=document.createElement('button');b.textContent=label;if(primary)b.className='primary';b.onclick=fn;$('actions').append(b)}
+function reset(key){checks=states[key].slice();entered=optional=false;notice='';render()}
+function modal(title,body,action){$('dialogTitle').textContent=title;$('dialogBody').textContent=body;$('external').showModal();$('changed').onclick=()=>{$('external').close();action()};$('unchanged').onclick=()=>{$('external').close();notice='已重新检查，当前状态没有变化。';render()}}
+function render(){
+ stage=checks.indexOf(false);$('actions').replaceChildren();$('steps').replaceChildren();$('cmd').hidden=true;$('cmd').textContent='';$('message').textContent=notice;
+ labels.forEach((name,i)=>{const row=document.createElement('li'),value=document.createElement('span');row.append(name);const passed=stage<0||i<stage;value.textContent=passed?'已通过':i===stage?'待处理':'待检查';if(passed)value.className='done';row.append(value);$('steps').append(row)});
+ if(stage>=0){const [title,body,action,hint]=screens[stage];$('phase').textContent='第 '+(stage+1)+' 步，共 4 步';$('title').textContent=title;$('body').textContent=body;
+ const simulate=()=>modal(title,hint,()=>{checks[stage]=true;notice='';render()});
+ if(stage===1){$('cmd').hidden=false;$('cmd').textContent=command;button(action,async()=>{try{await navigator.clipboard.writeText(command);notice='命令已复制。'}catch{notice='请长按上方命令复制。'}render()},true);button('查看电脑操作',simulate)}else button(action,simulate,true);
+ button('重新检查',()=>{notice='已重新检查，此项仍待处理。';render()});return}
+ $('phase').textContent='4 项检查已通过';
+ if(entered){$('title').textContent='已进入 DSH';$('body').textContent='演示结束。正式版会打开当前工作区的会话。';return}
+ if(optional){$('title').textContent='后台运行设置';$('body').textContent='允许后台运行默认开启。可分别检查 DeepCode 与 DroidDeck 的省电设置，并开启任务通知。';for(const pkg of ['DeepCode','DroidDeck'])button(pkg+' 省电设置',()=>modal(pkg+' 省电设置','原型模拟对应应用的系统设置。',()=>{notice='已返回并复检。';render()}));button('进入 DSH',()=>{entered=true;notice='';render()},true);return}
+ $('title').textContent='DroidDeck 已就绪';$('body').textContent='已连接 DSH，worker 已在所选工作区执行检查。';button('进入 DSH',()=>{entered=true;notice='';render()},true);button('后台运行设置',()=>{optional=true;notice='';render()})}
+$('scenario').onchange=e=>reset(e.target.value);reset('grant');
+</script></html>
