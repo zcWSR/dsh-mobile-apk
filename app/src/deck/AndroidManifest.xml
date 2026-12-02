@@ -1,0 +1,20 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.DUMP" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+  <queries>
+    <package android:name="com.droiddeck.launcher"/>
+    <provider android:authorities="com.droiddeck.launcher.agent"/>
+    <intent><action android:name="miui.intent.action.OP_AUTO_START"/></intent>
+  </queries>
+  <application>
+    <provider android:name=".deck.DeckSettingsProvider" android:authorities="${applicationId}.deck-settings" android:exported="false" />
+    <receiver android:name=".deck.DeckGuardDismissReceiver" android:exported="false"/>
+    <service android:name=".deck.DeckKeepService" android:exported="false" android:foregroundServiceType="specialUse">
+      <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-enabled local DSH task supervision in DroidDeck"/>
+    </service>
+    <activity android:name="com.dsharnessmobile.shell.MainActivity" android:exported="false"
+      android:launchMode="singleTop" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode"
+      android:windowSoftInputMode="adjustResize"/>
+    <activity android:name=".deck.DeckPageActivity" android:process=":deckweb" android:exported="false"/>
+  </application>
+</manifest>

@@ -154,6 +154,8 @@ class MainActivity : ComponentActivity() {
   private var splashTimeout: Runnable? = null
   /** 本次 Activity 是否已经播过开屏视频（一次冷启动只播一次）。 */
   private var splashPlayed = false
+  private var deckLoading: DeckLoadingView? = null
+  private var deckPainted = false
   /** 窗口/页面 UI chrome（沉浸式/字体/剪贴板/常亮/主题推送）。 */
   private val uiChrome = WebUiChrome(this)
 
@@ -164,7 +166,7 @@ class MainActivity : ComponentActivity() {
    * 视频只是装饰——任何一步不满足（未配置、正在播放、页面已就绪）都静默返回，不改变启动流程。
    */
   private fun maybePlaySplash(force: Boolean) {
-    if (!force && splashPlayed) return
+    if (BuildConfig.DECK_EDITION || (!force && splashPlayed)) return
     val overlay = splashOverlay ?: return
     val path = SplashStore.filePath(this) ?: return
     if (overlay.isActive) return
@@ -178,6 +180,13 @@ class MainActivity : ComponentActivity() {
 
   /** 页面自报就绪是唯一的「引擎加载完成」信号；淡出必须真实移除视图。 */
   private fun onSplashPageReady() {
+    if(BuildConfig.DECK_EDITION) {
+      deckPainted=true
+      getSharedPreferences("environment", MODE_PRIVATE).edit().putBoolean("enteredBuiltin",true).apply()
+      webView.postVisualStateCallback(0,object: WebView.VisualStateCallback() {
+        override fun onComplete(id:Long) { deckLoading?.dismiss();deckLoading=null }
+      })
+    }
     finishSplash("page-ready")
   }
 
@@ -389,10 +398,37 @@ class MainActivity : ComponentActivity() {
       // 继续播放，直到页面自报就绪。
       val userNeedsGuide = phase == GuidePhase.Error || phase == GuidePhase.Closed ||
         phase == GuidePhase.Recovering || phase == GuidePhase.Idle || phase == GuidePhase.Info
+      if(BuildConfig.DECK_EDITION && getSharedPreferences("environment",MODE_PRIVATE).getBoolean("enteredBuiltin",false)) {
+        val root=splashRoot as? FrameLayout
+        if(phase in setOf(GuidePhase.Starting,GuidePhase.Updating,GuidePhase.Extracting) && !deckPainted && root!=null) {
+          val cover=deckLoading ?: DeckLoadingView(this,title).also {root.addView(it);deckLoading=it}
+          cover.update(title)
+        } else if(userNeedsGuide) {deckLoading?.let {root?.removeView(it)};deckLoading=null}
+      }
       if (userNeedsGuide) finishSplash("phase-" + phase.name)
     }
 
   /** 回退测试界面（委托 GuidePageRenderer）。 */
+  private val environmentPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+    if(result.resultCode == RESULT_OK && BuildConfig.DECK_EDITION) {
+      android.app.AlertDialog.Builder(this)
+        .setMessage(UiText.t(this, "切换会停止内置引擎。请先保存进行中的任务。", "Switching stops the built-in engine. Save active tasks first."))
+        .setNegativeButton(android.R.string.cancel,null)
+        .setPositiveButton(UiText.t(this,"继续切换","Continue")) { _,_ ->
+          engineFlow.shutdownToGuide {
+            getSharedPreferences("environment",MODE_PRIVATE).edit().putString("backend","dd").apply()
+            packageManager.getLaunchIntentForPackage(packageName)?.let {startActivity(it);finish()}
+          }
+        }.show()
+    }
+  }
+  private fun chooseDeckEnvironment() {
+    packageManager.getLaunchIntentForPackage(packageName)?.let {
+      it.flags=0
+      environmentPicker.launch(it.putExtra("pickFromBuiltin",true))
+    }
+  }
+
   internal fun showGuide() {
     if (pageRecovery.rendererGone) {
       if (guideViewReady) guideView.visibility = View.VISIBLE
@@ -1498,6 +1534,7 @@ class MainActivity : ComponentActivity() {
     // the page. Inject it before the first load so the engine UI and the shell
     // agree on the language from the first frame.
     installLocaleBootstrap()
+    if (BuildConfig.DECK_EDITION) webView.settings.userAgentString += " DeepCodeDeck/Builtin"
     webView.webViewClient = object : WebViewClient() {
       override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
         val url = request.url.toString()
@@ -1787,6 +1824,8 @@ class MainActivity : ComponentActivity() {
         isTrustedTopFrame = { isEngineSource(trustedTopFrameUrl) },
         onPickRequest = { callbackId -> dirPickerController.pickDirectoryWithPermissionCheck(callbackId) },
         onKeepScreen = { enable -> keepScreenOn(enable) },
+        onRuntimeEnvironment = { if (BuildConfig.DECK_EDITION) """{"mode":"builtin"}""" else "{}" },
+        onOpenRuntimeEnvironment = { if (BuildConfig.DECK_EDITION) runOnUiThread { chooseDeckEnvironment() } },
         onNotify = { title, text -> NotifyCenter.notify(this, "task", title, text) },
         // 0.14.1 批 4：通知设置页的系统深链（此前 `appSettingsIntent`/`channelSettingsIntent`
         // 在页面侧零调用点——「系统已降级，应用无法调回」这句用户永远看不到）。

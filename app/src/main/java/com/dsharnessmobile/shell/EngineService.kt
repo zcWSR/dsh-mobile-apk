@@ -69,6 +69,10 @@ class EngineService : Service() {
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    if (BuildConfig.DECK_EDITION && getSharedPreferences("environment", MODE_PRIVATE).getString("backend", null) != "builtin") {
+      stopSelf()
+      return START_NOT_STICKY
+    }
     if (!userShutdown) {
       // Root maintenance/transaction recovery must never wait on the Service main thread.
       if (!serviceDestroyed) {

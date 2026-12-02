@@ -571,7 +571,7 @@ internal class EngineStartFlow(private val activity: MainActivity) {
    *
    * userShutdown 先持久化——即使本次停止未完成，看门狗/START_STICKY 也不会把它重新拉起。
    */
-  fun shutdownToGuide() {
+  fun shutdownToGuide(afterStop: (() -> Unit)? = null) {
     if (!shutdownInFlight.compareAndSet(false, true)) return
     activity.userClosedEngine = true
     flowOwnership.invalidate()
@@ -605,6 +605,7 @@ internal class EngineStartFlow(private val activity: MainActivity) {
           if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
           if (stopped) {
             activity.applyGuidePhase(GuidePhase.Closed, UiText.t(activity, "引擎已关闭", "Engine closed"))
+            afterStop?.invoke()
           } else {
             // The gate stays set: nothing may auto-restart, and the user gets the real reason.
             activity.applyGuidePhase(

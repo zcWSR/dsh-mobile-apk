@@ -1246,7 +1246,9 @@ object NotifyCenter {
 
   /** 通知点击只能拉起 Activity（Android 12+ trampoline 禁令：动作一律广播）。 */
   private fun contentIntent(app: Context, entry: NotifyEntry): PendingIntent {
-    val intent = Intent(app, MainActivity::class.java).apply {
+    val dd = entry.kind == "report" && app.getSharedPreferences("environment", Context.MODE_PRIVATE).getString("backend","") == "dd"
+    val launcher = if (dd) app.packageManager.getLaunchIntentForPackage(app.packageName) else null
+    val intent = (launcher ?: Intent(app, MainActivity::class.java)).apply {
       flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
       putExtra(EXTRA_KIND, entry.kind)
       // P0-1：目标键按**语义**分开（旧实现把 sessionId 与 agentId 依次写进同一个

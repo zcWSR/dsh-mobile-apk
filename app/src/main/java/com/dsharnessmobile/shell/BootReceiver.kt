@@ -23,6 +23,7 @@ import android.util.Log
 class BootReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+    if (BuildConfig.DECK_EDITION && context.getSharedPreferences("environment", Context.MODE_PRIVATE).getString("backend", null) != "builtin") return
     if (EngineService.isUserShutdownPersisted(context)) {
       LogCollector.log("dsh-watchdog", "boot completed; engine service NOT started (user shut it down; opening the app clears this)")
       return

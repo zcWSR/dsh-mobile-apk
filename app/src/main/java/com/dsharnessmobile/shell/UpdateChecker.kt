@@ -819,7 +819,9 @@ object UpdateChecker {
    */
   fun checkLatest(): CheckResult = checkLatest(UpdateCheckDeadline.start())
 
-  internal fun checkLatest(deadline: UpdateCheckDeadline): CheckResult = try {
+  internal fun checkLatest(deadline: UpdateCheckDeadline): CheckResult = if (BuildConfig.DECK_EDITION) {
+    CheckResult.Failed("本地测试版暂未提供更新 / No update channel for this local build")
+  } else try {
     probeSources(deadline)
   } catch (e: Exception) {
     android.util.Log.w(TAG, "check chain failed: " + (e.message ?: e.javaClass.simpleName))

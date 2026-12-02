@@ -211,6 +211,8 @@ class AndroidBridge(
    * `shouldOverrideUrlLoading` 同一判据）。默认 fail-closed：未接线即拒——单独构造本类
    * （单测/复用）时宁可全拒也不裸放。
    */
+  private val onRuntimeEnvironment: () -> String = { "{}" },
+  private val onOpenRuntimeEnvironment: () -> Unit = {},
   private val isTrustedTopFrame: () -> Boolean = { false },
   private val onDismissWebIme: () -> Unit = {},
 ) {
@@ -241,6 +243,11 @@ class AndroidBridge(
   /** #686：不可信来源调用桥方法的结构化拒绝；页面侧表现为 JS 异常。 */
   class BridgeFrameDenied :
     SecurityException("androidBridge: untrusted frame (top frame is not the engine origin; #686)")
+
+  @JavascriptInterface
+  fun runtimeEnvironment(): String = trusted { onRuntimeEnvironment() }
+  @JavascriptInterface
+  fun openRuntimeEnvironment(): Unit = trusted { onOpenRuntimeEnvironment() }
 
   @JavascriptInterface
   fun version(): String = trusted { BuildConfig.VERSION_NAME }

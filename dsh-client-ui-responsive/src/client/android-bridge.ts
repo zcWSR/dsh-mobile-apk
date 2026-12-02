@@ -236,6 +236,10 @@ export interface AndroidShellBridge {
    * `window.__dshBridge` 有幂等守卫且被整体赋值，挂回调有被整体跳过/被覆盖的风险（见 host-web-compat 的 PICKER_SCRIPT）。
    */
   apkUpdate?: (action: string) => string
+  /** JSON describing the selected runtime and its available controls in the Deck edition. */
+  runtimeEnvironment?: () => string
+  /** Return to the native runtime picker. */
+  openRuntimeEnvironment?: () => void
 }
 
 declare global {

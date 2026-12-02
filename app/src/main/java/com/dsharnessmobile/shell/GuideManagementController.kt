@@ -40,6 +40,19 @@ internal class GuideManagementController(
     management = column()
     management.addView(label(t("管理中心", "Management"), 26f))
     management.addView(label(t("DeepCode · 应用与运行时", "DeepCode · App and runtime"), 14f))
+    if (BuildConfig.DECK_EDITION) {
+      row(t("选择运行环境", "Choose an environment"), t("内置环境或 DroidDeck", "Built-in or DroidDeck")) {
+        if (EngineService.isUserShutdownPersisted(activity)) {
+          activity.packageManager.getLaunchIntentForPackage(activity.packageName)?.let {
+            it.putExtra("manageEnvironment", true)
+            activity.startActivity(it)
+            activity.finish()
+          }
+        } else {
+          android.widget.Toast.makeText(activity, t("请先在引导页停止内置引擎。", "Stop the built-in engine on the startup page first."), android.widget.Toast.LENGTH_LONG).show()
+        }
+      }
+    }
     row(t("打开控制台", "Open console"), t("终端与运行日志", "Terminal and logs")) {
       activity.startActivity(Intent(activity, ConsoleActivity::class.java))
     }

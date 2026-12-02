@@ -299,3 +299,7 @@ The client supplies the candidate ID to the authenticated `install` route when t
 
 Shizuku UserService v4 保留既有事务编号；增加可选事务 `nativeInputCapabilities()`（11）和 `nativeTapReal(x, y)`（12）。前者 bit 0 表示仅真实屏点按；旧服务不识别事务则能力未知。后者要求已配置且匹配的 Binder 调用方、实际服务 UID 2000、固定 display 0 和整数坐标。只有 Rust 计划选中该通道且最终派发验证通过才发出调用。执行不确认时返回 `executed=unknown`，不重放。没有新增 WebView、Node 或公开 Binder 入口。
 
+
+### Deck 版本的环境与设置
+
+`window.androidBridge.runtimeEnvironment()` 返回当前后端的 JSON。DD 模式还返回用户保存的守护选项、系统通知状态与两个包的 Android 电池豁免状态。`openRuntimeEnvironment()` 打开环境选择。DD WebView 将可用的通知、外观、设备状态和系统设置操作接至上游实现；受管源使用原有 BridgeOriginGuard。DD 独有的 `setDeckSupervision(boolean)` 和 `openDeckPowerSettings(boolean)` 分别改变守护选项和打开指定包的系统界面。内置运行时的私有目录工具与手机控制执行 socket 保持其原有后端。

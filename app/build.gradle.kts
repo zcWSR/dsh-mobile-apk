@@ -8,6 +8,8 @@ plugins {
   id("org.jetbrains.kotlin.android")
 }
 
+val deckEdition = providers.gradleProperty("deckEdition").orNull == "true"
+
 // 仅原生库合并任务依赖 Rust；不挂 preBuild，Kotlin/JVM 单测保持独立。
 val nativeControlConfigFile = rootProject.file("native/phone-control-core/build-config.json")
 val nativeControlConfig = groovy.json.JsonSlurper().parse(nativeControlConfigFile) as Map<*, *>
@@ -61,7 +63,7 @@ fun registerRustJniLibrary(
       arguments + listOf("--jni-out", jni.get().asFile.absolutePath))
   }
   tasks.configureEach {
-    if (name.startsWith("merge") && (name.endsWith("JniLibFolders") || name.endsWith("NativeLibs"))) {
+    if (!deckEdition && name.startsWith("merge") && (name.endsWith("JniLibFolders") || name.endsWith("NativeLibs"))) {
       dependsOn(verifyLibrary)
     }
   }
@@ -83,10 +85,29 @@ android {
   namespace = "com.dsharnessmobile.shell"
   compileSdk = 36
 
-  sourceSets.getByName("main").jniLibs.srcDirs(nativeControlJni, linuxXzJni, linuxRootfsVerifier)
+  if (deckEdition) {
+    flavorDimensions += "environment"
+    productFlavors.create("deck") {
+      dimension = "environment"
+      applicationId = "my.phone.dshdeck"
+      manifestPlaceholders["entryActivity"] = "com.dsharnessmobile.shell.deck.EnvironmentActivity"
+      ndk.abiFilters += "arm64-v8a"
+    }
+    sourceSets.getByName("deck").apply {
+      jniLibs.srcDir(rootProject.file("artifacts/deck-inputs/jniLibs"))
+      jniLibs.srcDir(rootProject.file("artifacts/deck-control-jni"))
+      assets.srcDir(rootProject.file("artifacts/deck-inputs/assets"))
+    }
+    androidResources.ignoreAssetsPattern = "snapshot.tar.xz"
+    packaging.jniLibs.useLegacyPackaging = true
+  } else {
+    sourceSets.getByName("main").jniLibs.srcDirs(nativeControlJni, linuxXzJni, linuxRootfsVerifier)
+  }
 
   defaultConfig {
     applicationId = "com.dsharnessmobile.shell"
+    manifestPlaceholders["entryActivity"] = "com.dsharnessmobile.shell.MainActivity"
+    buildConfigField("boolean", "DECK_EDITION", deckEdition.toString())
     minSdk = 26
     // targetSdk 34: Android 15+ forbids exec of app-data ELF for targetSdk 35+
     // (the embedded engine, bash, and every child command would need linker64
@@ -141,7 +162,7 @@ android {
       signingConfig = signingConfigs.getByName("repoDebug")
     }
     debug {
-      signingConfig = signingConfigs.getByName("repoDebug")
+      signingConfig = signingConfigs.getByName(if (deckEdition) "debug" else "repoDebug")
     }
   }
 
@@ -163,6 +184,42 @@ android {
   }
   kotlinOptions {
     jvmTarget = "17"
+  }
+}
+
+// The fork's local device build uses a private Android debug signing key.
+androidComponents.beforeVariants { variant ->
+  if (deckEdition && variant.buildType != "debug") variant.enable = false
+}
+
+if (deckEdition) {
+  val inputsDir = rootProject.file("artifacts/deck-inputs")
+  val stageDeckControl by tasks.registering(Exec::class) {
+    workingDir(rootProject.projectDir)
+    commandLine("node", "scripts/build-phone-control-native.mjs", "--verify", "--abis", "arm64-v8a",
+      "--out", "artifacts/deck-control-native", "--jni-out", "artifacts/deck-control-jni")
+  }
+  tasks.register("checkDeckInputs") {
+    dependsOn(stageDeckControl)
+    doLast {
+      val sha = inputsDir.resolve("assets/snapshot.sha256")
+      require(sha.isFile && sha.readText().trim() == "398739bc0ca538c465a0e15d9f34392ecc9a16b85ecb0b3a41ec63ac2eae191c") {
+        "Prepare the pinned ARM64 inputs with scripts/prepare-deck-inputs.py first."
+      }
+      require(inputsDir.resolve("assets/plugin-hard-manifest.json").isFile)
+      require(inputsDir.resolve("assets/deck-phone-tools.json").isFile)
+      require(inputsDir.resolve("assets/deck-report-modules.gz.b64").isFile) { "Refresh Deck inputs with scripts/prepare-deck-inputs.py" }
+      for (lib in listOf("dsh_linux_xz", "dsh_rootfs_verify", "bionilux-loader")) {
+        require(inputsDir.resolve("jniLibs/arm64-v8a/lib$lib.so").isFile)
+      }
+    }
+  }
+  tasks.named("preBuild").configure { dependsOn("checkDeckInputs") }
+  tasks.withType<Test>().configureEach {
+    if (name == "testDeckDebugUnitTest") {
+      dependsOn("assembleDeckDebug")
+      inputs.file(layout.buildDirectory.file("outputs/apk/deck/debug/app-deck-debug.apk"))
+    }
   }
 }
 

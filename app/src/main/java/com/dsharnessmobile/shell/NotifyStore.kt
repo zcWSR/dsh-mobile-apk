@@ -286,6 +286,14 @@ object NotifyStore {
   fun isForeground(context: Context): Boolean {
     return try {
       val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+      if (context.getSharedPreferences("environment", Context.MODE_PRIVATE).getString("backend","") == "dd") {
+        val interactive = context.getSystemService(android.os.PowerManager::class.java).isInteractive
+        val locked = context.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
+        return interactive && !locked && am.runningAppProcesses.orEmpty().any {
+          (it.processName == context.packageName || it.processName == context.packageName + ":deckweb") &&
+            it.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+        }
+      }
       val info = am.runningAppProcesses?.firstOrNull { it.processName == context.packageName }
       info != null && info.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
     } catch (_: Throwable) {

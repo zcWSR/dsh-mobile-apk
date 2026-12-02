@@ -138,7 +138,7 @@ class EngineManager(private val context: Context, private val pickToken: String?
   private fun bundledAssetDigestProblem(): Pair<String, String>? {
     val declared = bundledFingerprint().takeIf { it.isNotEmpty() } ?: return null
     val actual = try {
-      SnapshotBundledAsset.digest(open = { context.assets.open(BUNDLED_SNAPSHOT_ASSET) })
+      SnapshotBundledAsset.digest(open = { snapshotInput() })
     } catch (t: Throwable) {
       // 连资产都打不开：这不是解码器报错，而是资产缺席/不可读，必须与「摘要不一致」分开归类。
       Log.e(TAG, "bundled snapshot asset could not be read for digest precheck", t)
@@ -994,8 +994,17 @@ class EngineManager(private val context: Context, private val pickToken: String?
    * @param onProgress bytesDone, bytesTotal.
    * @returns true on success.
    */
+  private fun snapshotInput() = if (BuildConfig.DECK_EDITION) {
+    downloadedSnapshot().inputStream()
+  } else context.assets.open(BUNDLED_SNAPSHOT_ASSET)
+
+  private fun downloadedSnapshot() = File(context.noBackupFilesDir, "builtin/${bundledFingerprint()}.tar.xz")
+
   private fun estimateBundledSnapshotExtractedBytes(): Long {
-    val assetFd = try {
+    if (BuildConfig.DECK_EDITION) return SnapshotExtractor.uncompressedSizeOrNull(
+      SnapshotExtractor.FileSeekableSource(downloadedSnapshot()),
+    ) ?: 0L
+    val assetFd = if (BuildConfig.DECK_EDITION) null else try {
       context.assets.openFd(BUNDLED_SNAPSHOT_ASSET).use { fd -> fd.startOffset to fd.length }
     } catch (_: Throwable) {
       null
@@ -1026,7 +1035,7 @@ class EngineManager(private val context: Context, private val pickToken: String?
     // **不需要**先把 168 MB 拷到 files/（那会多占一次磁盘与 3-5 秒）。
     // 取不到 fd（少数 ROM 把 APK 重打包成 deflate）时如实回落顺序流，不猜。
     // 一次 openFd 取长度 + 偏移（两个都是常量），**用完立即关闭**。
-    val assetFd = try {
+    val assetFd = if (BuildConfig.DECK_EDITION) null else try {
       context.assets.openFd(BUNDLED_SNAPSHOT_ASSET).use { fd -> fd.startOffset to fd.length }
     } catch (t: Throwable) {
       // 取不到不是致命：长度只用于进度显示（0 = 未知）；偏移拿不到就退回顺序流解码。
@@ -1034,21 +1043,21 @@ class EngineManager(private val context: Context, private val pickToken: String?
       Log.w(TAG, "could not open bundled snapshot asset descriptor; parallel decode unavailable", t)
       null
     }
-    val assetLength = assetFd?.second ?: 0L
+    val assetLength = if (BuildConfig.DECK_EDITION) downloadedSnapshot().length() else assetFd?.second ?: 0L
     return try {
       // 性能审计 #6：快照解压分段。只在「快照不新鲜」时执行（首装/覆盖安装），
       // 因此这条记录出现即代表本次启动走了全量解压路径，不与日常冷启动混淆。
       val extractStartMs = android.os.SystemClock.elapsedRealtime()
       val plan = SnapshotExtractor.ParallelPlan.production()
       // 偏移可用才启用并行：offset 是 APK 内该条目的绝对文件偏移（STORED 条目才有）。
-      val seekable = assetFd?.let { (offset, length) ->
+      val seekable = if (BuildConfig.DECK_EDITION) SnapshotExtractor.FileSeekableSource(downloadedSnapshot()) else assetFd?.let { (offset, length) ->
         if (offset <= 0L || length <= 0L) null
         else SnapshotExtractor.ApkAssetSource(context.packageCodePath, offset, length)
       }
       val result = if (seekable != null && plan.threads >= 2) {
         SnapshotExtractor.extractParallel(seekable, assetLength, stage, onProgress, runtimeRoot = context.filesDir, plan = plan)
       } else {
-        context.assets.open(BUNDLED_SNAPSHOT_ASSET).use { input ->
+        snapshotInput().use { input ->
           SnapshotExtractor.ExtractResult(
             SnapshotExtractor.extract(input, assetLength, stage, onProgress, runtimeRoot = context.filesDir),
             SnapshotExtractor.ExtractResult.MODE_SEQUENTIAL,
@@ -1790,8 +1799,17 @@ class EngineManager(private val context: Context, private val pickToken: String?
       if (preSpawnAvailability != EngineProbe.EngineAvailability.DOWN) {
         bindPort = 0
       }
+      val settingsPreload = if (BuildConfig.DECK_EDITION) {
+        val install = context.assets.open("install-environment-tab.cjs").bufferedReader().use { it.readText() }
+        val tab = context.assets.open("environment-tab.js").bufferedReader().use { it.readText() }
+        val home = org.json.JSONObject.quote(File(homeDir, ".dsh").absolutePath)
+        val preload = File(context.filesDir, "deck-environment-preload.cjs")
+        val script = install + "\nif (process.argv[2] === 'web') installEnvironmentTab(" + home + "," + org.json.JSONObject.quote(tab) + ");"
+        if (!preload.exists() || preload.readText() != script) preload.writeText(script)
+        arrayOf("--require", preload.absolutePath)
+      } else emptyArray()
       val args = arrayOf(
-        nodeBin.absolutePath, "--expose-internals", dshBin.absolutePath, "web", "--port", bindPort.toString(), "--no-open",
+        nodeBin.absolutePath, *settingsPreload, "--expose-internals", dshBin.absolutePath, "web", "--port", bindPort.toString(), "--no-open",
       )
       // A close can arrive while snapshot/ownership work holds STARTING. Do
       // not publish a new child after that explicit user shutdown.

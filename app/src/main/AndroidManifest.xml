@@ -110,7 +110,7 @@
       而冷启动仍走 onCreate —— 两条路径现在共用 `handleIncomingIntent`。
     -->
     <activity
-      android:name=".MainActivity"
+      android:name="${entryActivity}"
       android:enableOnBackInvokedCallback="true"
       android:exported="true"
       android:launchMode="singleTop"
