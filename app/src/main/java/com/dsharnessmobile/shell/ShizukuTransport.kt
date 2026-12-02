@@ -1,6 +1,5 @@
 package com.dsharnessmobile.shell
 
-import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
@@ -861,23 +860,13 @@ object ShizukuTransport {
   }
 
 
-  /**
-   * 显式请求 Shizuku 授权（**必须在 UI 线程 + 有前台 Activity**）。
-   *
-   * 为什么单独成方法（2026-09-30 实测）：`ensureBound` 里的自动请求跑在**后台线程**
-   * （repairOwnership / kickBind 的路径），Shizuku 的 `requestPermission` 需要当前 Activity
-   * 才能把授权对话框落到用户眼前——后台调用静默失败，结果是「管理器列表里根本没有本应用」
-   * 且状态恒为 denied（用户看不到任何可点的授权入口）。
-   *
-   * 返回写后回读的 [status]，并带 `requested` 说明这次是否真的发起了请求。
-   */
-  fun requestPermission(activity: Activity): JSONObject {
-    val requested = runCatching {
-      activity.runOnUiThread { runCatching { Shizuku.requestPermission(REQUEST_CODE_VDISPLAY) } }
-      true
-    }.getOrDefault(false)
-    return status(activity).put("requested", requested)
-  }
+  /** Foreground settings action. The manager reports the user's decision separately. */
+  fun requestPermission(context: Context): JSONObject =
+    shizukuPermissionReceipt(status(context)) {
+      runCatching { Shizuku.requestPermission(REQUEST_CODE_VDISPLAY) }
+        .onFailure { Log.w(TAG, "Shizuku permission request failed", it) }
+        .isSuccess
+    }
 
   /** Native-only fixed argv execution. Never pass user/model-controlled shell text here. */
   fun runController(
@@ -1883,3 +1872,13 @@ object ShizukuTransport {
 
 }
 
+
+
+/** The settings plugin reads ok as the result of the button press, not channel readiness. */
+internal fun shizukuPermissionReceipt(snapshot: JSONObject, sendRequest: () -> Boolean): JSONObject {
+  val granted = snapshot.optBoolean("granted")
+  val sent = !granted && snapshot.optBoolean("running") && sendRequest()
+  snapshot.put("ok", granted || sent).put("requested", sent)
+  if (!granted && !sent) snapshot.put("reason", "bridge-error")
+  return snapshot
+}

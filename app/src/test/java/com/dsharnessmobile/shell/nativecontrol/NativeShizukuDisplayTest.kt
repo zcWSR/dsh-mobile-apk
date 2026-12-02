@@ -600,6 +600,7 @@ class NativeShizukuDisplayTest {
 
   @Test fun captureResolvesTokenPerCallAndNeverFallsBackToReal() {
     val source = repoFile("app/src/main/java/com/dsharnessmobile/shell/NativeShizukuCapture.kt").readText()
+    assertTrue("只读取显示段，避免整份图层转储超过限额", source.contains("\"SurfaceFlinger\", \"--displays\""))
     assertTrue("虚拟屏必须现查 token",
       source.contains("val token = resolveToken(alias, deadlineMs) ?: return null"))
     val virtualBranch = source.substringAfter("else {").substringBefore("val process = try")

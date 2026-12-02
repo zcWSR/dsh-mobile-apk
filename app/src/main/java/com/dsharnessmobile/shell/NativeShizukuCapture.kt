@@ -25,8 +25,8 @@ internal object NativeShizukuCapture {
   private const val REAL_DISPLAY_ID = 0
   /**
    * 直接跑 dumpsys，不起 shell 管道：shell 身份下 `/system/bin/dumpsys` 可执行，
-   * 输出在本进程里按行筛，既不用 grep 也不受 shell 语法影响。上限留到 64 KiB
-   * （设备实测全量约 31 KB），超限即判定不可读，不做截断猜测。
+   * 只取 --displays 段并在本进程里按行筛。上限留到 64 KiB
+   * （18 Fold 的全量输出约 286 KB，显示段约 25 KB），超限即判定不可读，不做截断猜测。
    */
   private const val DUMPSYS = "/system/bin/dumpsys"
   private const val TOKEN_OUTPUT_LIMIT = 64 * 1024
@@ -108,7 +108,7 @@ internal object NativeShizukuCapture {
   /**
    * 现查当前 SurfaceFlinger token。
    *
-   * 设备实测全量 dumpsys 约 31 KB，虚拟屏段落在 8 KiB 之后，因此这里在本进程内读全量
+   * 只读取 SurfaceFlinger 的显示设备段，避免图层等无关内容超过预算
    * 并按行筛，不依赖 shell 通道那 8 KiB 的 inline 回传窗口。
    * 一次查询的整个预算（起进程 + 读完 + 解析）都受调用方 deadline 约束：为截图留出余量。
    */
@@ -119,7 +119,7 @@ internal object NativeShizukuCapture {
     // 至少留一半预算给真正的 screencap：查 token 把期限吃光会导致必然的「图无效」。
     val budget = minOf(remaining / 2, TOKEN_QUERY_BUDGET_MS).coerceAtLeast(1L)
     val process = try {
-      ProcessBuilder(DUMPSYS, "SurfaceFlinger").redirectErrorStream(true).start()
+      ProcessBuilder(DUMPSYS, "SurfaceFlinger", "--displays").redirectErrorStream(true).start()
     } catch (_: Exception) { return null }
     val dump = try {
       val outcome = ProcIo.readBoundedMillis(process, budget, TOKEN_OUTPUT_LIMIT)
