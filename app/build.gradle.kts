@@ -162,8 +162,10 @@ android {
       signingConfig = signingConfigs.getByName("repoDebug")
     }
     debug {
-      signingConfig = signingConfigs.getByName(if (deckEdition) "debug" else "repoDebug")
+      signingConfig = signingConfigs.getByName("repoDebug")
     }
+    // Both Deck variants update the same personal install using its existing local key.
+    if (deckEdition) configureEach { signingConfig = signingConfigs.getByName("debug") }
   }
 
   lint {
@@ -185,11 +187,6 @@ android {
   kotlinOptions {
     jvmTarget = "17"
   }
-}
-
-// The fork's local device build uses a private Android debug signing key.
-androidComponents.beforeVariants { variant ->
-  if (deckEdition && variant.buildType != "debug") variant.enable = false
 }
 
 if (deckEdition) {
@@ -215,10 +212,11 @@ if (deckEdition) {
     }
   }
   tasks.named("preBuild").configure { dependsOn("checkDeckInputs") }
-  tasks.withType<Test>().configureEach {
-    if (name == "testDeckDebugUnitTest") {
-      dependsOn("assembleDeckDebug")
-      inputs.file(layout.buildDirectory.file("outputs/apk/deck/debug/app-deck-debug.apk"))
+  for (buildType in listOf("debug", "release")) {
+    val variantName = "Deck" + buildType.replaceFirstChar { it.uppercaseChar() }
+    tasks.withType<Test>().matching { it.name == "test${variantName}UnitTest" }.configureEach {
+      dependsOn("assemble$variantName")
+      inputs.file(layout.buildDirectory.file("outputs/apk/deck/$buildType/app-deck-$buildType.apk"))
     }
   }
 }

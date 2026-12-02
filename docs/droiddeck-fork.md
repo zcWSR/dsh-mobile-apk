@@ -29,9 +29,9 @@
 
 ## 重建和同步
 
-1. 按[ARM64 构建步骤](droiddeck-integration.md#arm64-验证构建入口2026-12-02)准备固定的 APK 输入、JDK、Rust 和 NDK。使用同一台机器的签名，`adb install -r -t app/build/outputs/apk/deck/debug/app-deck-debug.apk` 可保留应用数据覆盖安装。换机器构建时须能使用原签名密钥。
+1. 按[ARM64 构建步骤](droiddeck-integration.md#arm64-验证构建入口2026-12-02)准备固定的 APK 输入、JDK、Rust 和 NDK。日用 Release 用 `./gradlew -PdeckEdition=true :app:assembleDeckRelease :app:testDeckReleaseUnitTest` 构建，然后执行 `adb install -r app/build/outputs/apk/deck/release/app-deck-release.apk`。Deck 的 Release 与 Debug 使用同一个本机 Android 签名，以便保留原应用数据覆盖安装。请在换电脑时保管并迁移原密钥。Release 关闭应用调试，版本名沿用上游。
 2. 新建 guest 时，按[手装移动网页插件](droiddeck-integration.md#手装-dsh-的移动网页插件)准备两个 release 包并在 guest 注册，随后从 DeepCode 启动 DD。原有 DSH、工作区、模型配置由 DD 管理。
 3. 以后同步，在干净的本地分支执行 `git fetch upstream main`、`git rebase upstream/main`。复查属主修复、启动和设置桥、上游手机工具和通知投影。更换 APK 或插件输入版本时，同时复核固定摘要、适配脚本的源码匹配及 DSH 版本。
-4. 跑 `:app:testDeckDebugUnitTest`、`node scripts/check-bridge-symmetry.mjs`、`node scripts/check-code-map.mjs` 和 `node --test scripts/deck-plugins/resume.test.cjs`。在手机覆盖安装后核对签名、APK 摘要、DD 工作区绘制和设置桥。测试引擎、通知或网页恢复的改动时再跑相应的[真机用例](droiddeck-test-plan.md)。
+4. 按构建类型跑 `:app:testDeckReleaseUnitTest` 或 `:app:testDeckDebugUnitTest`、`node scripts/check-bridge-symmetry.mjs`、`node scripts/check-code-map.mjs` 和 `node --test scripts/deck-plugins/resume.test.cjs`。在手机覆盖安装后核对签名、APK 摘要、DD 工作区绘制和设置桥。测试引擎、通知或网页恢复的改动时再跑相应的[真机用例](droiddeck-test-plan.md)。
 
 [接入设计与故障引导](droiddeck-integration.md)保留最初的目标和阶段划分。[设备验收记录](droiddeck-test-plan.md)按时间记载已验证的行为。小米冻结 DeepCode 时，已有任务能在 DD 中完成，工作汇报可能延迟到解锁后补投。十分钟锁屏、通知、会话恢复和折叠屏的测量条件均可在记录中查到。

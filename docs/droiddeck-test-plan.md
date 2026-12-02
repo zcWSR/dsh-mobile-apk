@@ -176,3 +176,7 @@ DeepCode 在已授予通知权限、工作汇报渠道 HIGH、守护开启、Dro
 基线为上游 `b3198b5`，ARM64 Deck Debug 单测 3,368 项通过，桥对称性、执行地图及两项网页恢复回归通过。20:26 在 18 Fold 同签名覆盖安装 `my.phone.dshdeck`。Android 保留了 16:56 的首次安装时间。手机 base.apk 与构建输出 SHA-256 一致，为 `50efcc7d555af82bcc7009a1dbb443f48742c39dacad43db8eed41f78cbf085d`。包版本仍为 0.15.0-preview（85）。
 
 安装后从启动入口回到 DD 工作区。在 3080 对应的真实 WebView 读到文档加载完成、DSH 工作区与按钮已绘制、设置桥返回 dd、网页兼容插件标记存在，沉浸式仍关闭。本轮覆盖升级和启动路径；锁屏、通知、虚拟屏及折叠切换按上文各自的实测包记录。
+
+### 同签名覆盖到 Deck Release
+
+2026-12-02 在 18 Fold 用 `adb install -r` 从 Deck Debug 覆盖安装 ARM64 Deck Release。两包签名证书 SHA-256 相同，手机 base.apk 与构建输出的 SHA-256 都为 `69924f89bb612ed23060ce395953f4238c2a5bcbd2cb002e8893c903790fbbdd`。安装时间更新至 20:35:19，首次安装时间保留。系统包标志中的 DEBUGGABLE 已去除。冷启动后前台为 DeckPageActivity，20:35:23 独立网页进程确认 DSH 工作区完成绘制。

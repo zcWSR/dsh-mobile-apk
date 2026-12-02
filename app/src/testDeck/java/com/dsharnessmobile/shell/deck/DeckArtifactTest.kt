@@ -1,5 +1,6 @@
 package com.dsharnessmobile.shell.deck
 
+import com.dsharnessmobile.shell.BuildConfig
 import java.io.File
 import java.util.zip.ZipFile
 import org.json.JSONObject
@@ -9,8 +10,9 @@ import org.junit.Test
 /** The ARM64 validation tests run against precisely the APK that is installed. */
 class DeckArtifactTest {
   @Test fun packagingContainsBothBackendsWithoutTheArchive() {
-    val apk = File("build/outputs/apk/deck/debug/app-deck-debug.apk")
-    assertTrue("Assemble deckDebug first", apk.isFile)
+    val type = BuildConfig.BUILD_TYPE
+    val apk = File("build/outputs/apk/deck/$type/app-deck-$type.apk")
+    assertTrue("Missing $type APK", apk.isFile)
     ZipFile(apk).use { zip ->
       assertNull(zip.getEntry("assets/snapshot.tar.xz"))
       assertNotNull(zip.getEntry("assets/deck-engine.js"))
